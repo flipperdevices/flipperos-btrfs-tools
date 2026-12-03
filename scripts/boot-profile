@@ -113,7 +113,8 @@ say() {
 # kexec and soft-reboot units do it. A kernel without the state refuses it, which is harmless.
 mcu_state() {
     for _f in /sys/bus/i2c/drivers/flipper-one-mcu/*/cpustate; do
-        [ -w "$_f" ] && echo "$1" > "$_f" 2>/dev/null
+        [ -w "$_f" ] || continue
+        echo "$1" > "$_f" 2>/dev/null || true
     done
     return 0
 }

@@ -7,7 +7,7 @@
 #
 # Examples:
 #   delete-snapshot @snapshots/@SourceProfile_2026-06-29_19-52-31
-#   delete-snapshot @Desktop_694_stock            # a golden base under @stock-snapshots
+#   delete-snapshot @Basic_694_stock            # a golden base under @stock-snapshots
 set -eu
 [ -r /usr/lib/flipper-btrfs.sh ] || { echo "Error: /usr/lib/flipper-btrfs.sh not found" >&2; exit 1; }
 . /usr/lib/flipper-btrfs.sh

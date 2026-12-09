@@ -18,9 +18,9 @@ ck() { # ck <what> <got> <want>
     else printf 'FAIL %-34s got %-24s want %s\n' "$1" "$2" "$3"; fail=1; fi
 }
 
-ck "id of plain"      "$(entry_id_of /boot/loader/entries/900-flipperos-Desktop-7.2.0-ga0d2.conf)" "900-flipperos-Desktop-7.2.0-ga0d2"
-ck "id of armed"      "$(entry_id_of 900-flipperos-Desktop-7.2.0-ga0d2+3-0.conf)"                  "900-flipperos-Desktop-7.2.0-ga0d2"
-ck "id of tried"      "$(entry_id_of 900-flipperos-Desktop-7.2.0-ga0d2+1-2.conf)"                  "900-flipperos-Desktop-7.2.0-ga0d2"
+ck "id of plain"      "$(entry_id_of /boot/loader/entries/900-flipperos-Basic-7.2.0-ga0d2.conf)" "900-flipperos-Basic-7.2.0-ga0d2"
+ck "id of armed"      "$(entry_id_of 900-flipperos-Basic-7.2.0-ga0d2+3-0.conf)"                  "900-flipperos-Basic-7.2.0-ga0d2"
+ck "id of tried"      "$(entry_id_of 900-flipperos-Basic-7.2.0-ga0d2+1-2.conf)"                  "900-flipperos-Basic-7.2.0-ga0d2"
 ck "counter of armed" "$(entry_counter_of 900-x+3-0.conf)"                                          "+3-0"
 ck "counter of plain" "$(entry_counter_of 900-x.conf)"                                              ""
 ck "tries of armed"   "$(entry_tries_of 900-x+3-0.conf)"                                            "3"
@@ -35,40 +35,40 @@ ck "band 500"  "$(sort_band 500)" "500"
 ck "band none" "$(sort_band '')"  ""
 
 SORT_KEY_OS=debian
-ck "key desktop" "$(make_sort_key 0 100 @Desktop 0)"        "debian-0100-Desktop-0"
+ck "key basic"   "$(make_sort_key 0 100 @Basic 0)"        "debian-0100-Basic-0"
 ck "key tv"      "$(make_sort_key 1 200 @TV-Media-Box 1)"   "debian-1200-TV-Media-Box-1"
 SORT_KEY_OS=
-ck "key no os"   "$(make_sort_key 1 500 @No-Graphics 1)"    "1500-No-Graphics-1"
+ck "key no os"   "$(make_sort_key 1 500 @Desktop-Computer 1)"    "1500-Desktop-Computer-1"
 
 # Reading the fields back out of a real entry file, including the dashed names that broke
 # field-counting.
 d=$(mktemp -d); ENTRIES="$d"
 mk() { printf 'title x\nsort-key   %s\noptions    root=UUID=y rootflags=subvol=%s ro\nlinux /x\n' "$2" "$3" > "$d/$1"; }
-mk "900-flipperos-Desktop-7.2.0-a+3-0.conf"      "debian-0100-Desktop-0"          "@Desktop"
-mk "900-flipperos-Desktop-7.2.0-b+3-0.conf"      "debian-0100-Desktop-1"          "@Desktop"
+mk "900-flipperos-Basic-7.2.0-a+3-0.conf"      "debian-0100-Basic-0"          "@Basic"
+mk "900-flipperos-Basic-7.2.0-b+3-0.conf"      "debian-0100-Basic-1"          "@Basic"
 mk "800-flipperos-TV-Media-Box-7.2.0-a.conf"     "debian-1200-TV-Media-Box-0"     "@TV-Media-Box"
-mk "901-flipperos-Desktop__Before-up__-7.2.0.conf" "debian-1101-Desktop__Before-up__-0" "@Desktop__Before-up__"
+mk "901-flipperos-Basic__Before-up__-7.2.0.conf" "debian-1101-Basic__Before-up__-0" "@Basic__Before-up__"
 
-ck "field rank"      "$(sort_key_field "$d/900-flipperos-Desktop-7.2.0-a+3-0.conf" rank)" "0"
-ck "field auto"      "$(sort_key_field "$d/900-flipperos-Desktop-7.2.0-a+3-0.conf" auto)" "0"
-ck "field band"      "$(sort_key_field "$d/900-flipperos-Desktop-7.2.0-a+3-0.conf" band)" "100"
+ck "field rank"      "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.conf" rank)" "0"
+ck "field auto"      "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.conf" auto)" "0"
+ck "field band"      "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.conf" band)" "100"
 ck "dashed rank"     "$(sort_key_field "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf" rank)" "0"
 ck "dashed auto"     "$(sort_key_field "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf" auto)" "1"
 ck "dashed band"     "$(sort_key_field "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf" band)" "200"
-ck "derived band"    "$(sort_key_field "$d/901-flipperos-Desktop__Before-up__-7.2.0.conf" band)" "101"
+ck "derived band"    "$(sort_key_field "$d/901-flipperos-Basic__Before-up__-7.2.0.conf" band)" "101"
 ck "subvol of entry" "$(entry_subvol_of "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf")" "@TV-Media-Box"
 
-ck "auto digit inherited" "$(profile_auto_digit @Desktop)"       "0"
+ck "auto digit inherited" "$(profile_auto_digit @Basic)"       "0"
 ck "auto digit other"     "$(profile_auto_digit @TV-Media-Box)"  "1"
 ck "auto digit unknown"   "$(profile_auto_digit @Router)"        "1"
 # A new entry always leads its profile, and the profile's other entries step down to
 # rank 1: installing a kernel is asking to boot it.
 SORT_KEY_OS=debian
-demote_others @Desktop 900-flipperos-Desktop-7.2.0-b >/dev/null
-ck "demoted the other"    "$(sort_key_field "$d/900-flipperos-Desktop-7.2.0-a+3-0.conf" rank)" "1"
-ck "left the named one"   "$(sort_key_field "$d/900-flipperos-Desktop-7.2.0-b+3-0.conf" rank)" "1"
+demote_others @Basic 900-flipperos-Basic-7.2.0-b >/dev/null
+ck "demoted the other"    "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.conf" rank)" "1"
+ck "left the named one"   "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-b+3-0.conf" rank)" "1"
 
-ck "files for id" "$(ENTRIES=$d entry_files_for 900-flipperos-Desktop-7.2.0-a | wc -l | tr -d ' ')" "1"
+ck "files for id" "$(ENTRIES=$d entry_files_for 900-flipperos-Basic-7.2.0-a | wc -l | tr -d ' ')" "1"
 
 # A version as a sortable number, which is the third thing the order compares.
 ck "rank 7.2.0"     "$(version_rank 7.2.0-00249-g26619ffca0bd)" "000070000200000"
@@ -91,47 +91,47 @@ for v in 6.1.172 6.16.0-rc1 0.1 5.10; do
     ck "at least 7.0: $v" "$r" "no"
 done
 
-ck "token band"      "$(token_band 900-flipperos-Desktop)" "900"
-ck "token band none" "$(token_band flipperos-Desktop)"     ""
+ck "token band"      "$(token_band 900-flipperos-Basic)" "900"
+ck "token band none" "$(token_band flipperos-Basic)"     ""
 
 SORT_KEY_OS=debian
-ck "entry key existing" "$(entry_sort_key @Desktop 900)" "debian-0100-Desktop-0"
+ck "entry key existing" "$(entry_sort_key @Basic 900)" "debian-0100-Basic-0"
 ck "entry key fresh"    "$(entry_sort_key @Router 700)"  "debian-1300-Router-0"
 ck "entry key unmapped" "$(entry_sort_key @Odd '')"      "debian-1999-Odd-0"
 
 # A key rewrite must not move the file's timestamp: the order breaks ties by newest file, so
 # stamping keys would otherwise reshuffle every entry it touched.
 touch -t 202001010000 "$d/600-x.conf"
-printf 'sort-key   debian-1400-Minimal-1\noptions rootflags=subvol=@Minimal\n' > "$d/600-x.conf"
+printf 'sort-key   debian-1400-Desktop-Computer-1\noptions rootflags=subvol=@Desktop-Computer\n' > "$d/600-x.conf"
 touch -t 202001010000 "$d/600-x.conf"
 _before="$(stat -c %Y "$d/600-x.conf")"
-set_sort_key "$d/600-x.conf" "debian-1400-Minimal-0"
+set_sort_key "$d/600-x.conf" "debian-1400-Desktop-Computer-0"
 ck "key rewritten"       "$(sort_key_field "$d/600-x.conf" rank)" "0"
 ck "timestamp kept"      "$(stat -c %Y "$d/600-x.conf")" "$_before"
 ck "no leftover ref"     "$(ls "$d" | grep -c order-ref || true)" "0"
 
 # What identifies a booted entry is its subvolume and its kernel version, so removing by content
 # has to catch an entry written under a different token for the same pair.
-mk "600-flipperos-Minimal-7.2.0-a+3-0.conf"     "debian-1400-Minimal-0" "@Minimal"
-printf 'version 7.2.0-a\n' >> "$d/600-flipperos-Minimal-7.2.0-a+3-0.conf"
-mk "601-flipperos-Minimal-7.2.0-a+3-0.conf"     "debian-1401-Minimal-0" "@Minimal"
-printf 'version 7.2.0-a\n' >> "$d/601-flipperos-Minimal-7.2.0-a+3-0.conf"
-ENTRIES="$d" remove_entries "@Minimal" "7.2.0-a"
-ck "both tokens removed" "$(ls "$d" | grep -c 'flipperos-Minimal-7.2.0-a' || true)" "0"
+mk "600-flipperos-Desktop-Computer-7.2.0-a+3-0.conf"     "debian-1400-Desktop-Computer-0" "@Desktop-Computer"
+printf 'version 7.2.0-a\n' >> "$d/600-flipperos-Desktop-Computer-7.2.0-a+3-0.conf"
+mk "601-flipperos-Desktop-Computer-7.2.0-a+3-0.conf"     "debian-1401-Desktop-Computer-0" "@Desktop-Computer"
+printf 'version 7.2.0-a\n' >> "$d/601-flipperos-Desktop-Computer-7.2.0-a+3-0.conf"
+ENTRIES="$d" remove_entries "@Desktop-Computer" "7.2.0-a"
+ck "both tokens removed" "$(ls "$d" | grep -c 'flipperos-Desktop-Computer-7.2.0-a' || true)" "0"
 
 # Re-arming a blessed entry, and one already on trial.
 ck "rearm blessed" "$(basename "$(rearm_entry "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf")")" "800-flipperos-TV-Media-Box-7.2.0-a+3-0.conf"
-ck "rearm tried"   "$(basename "$(rearm_entry "$d/900-flipperos-Desktop-7.2.0-a+3-0.conf")")"  "900-flipperos-Desktop-7.2.0-a+3-0.conf"
+ck "rearm tried"   "$(basename "$(rearm_entry "$d/900-flipperos-Basic-7.2.0-a+3-0.conf")")"  "900-flipperos-Basic-7.2.0-a+3-0.conf"
 
 # The order: a good mainline kernel first, then one that has spent its tries, and a kernel
 # below the floor last even with every try left, since the menu would not show it.
 rm -rf "$d"; d=$(mktemp -d); ENTRIES="$d"
-mk "900-flipperos-Desktop-7.2.0-a+0-3.conf" "debian-0100-Desktop-0" "@Desktop"; printf 'version 7.2.0-a\n' >> "$d/900-flipperos-Desktop-7.2.0-a+0-3.conf"
-mk "900-flipperos-Desktop-6.1.172+3-0.conf" "debian-0100-Desktop-1" "@Desktop"; printf 'version 6.1.172\n' >> "$d/900-flipperos-Desktop-6.1.172+3-0.conf"
+mk "900-flipperos-Basic-7.2.0-a+0-3.conf" "debian-0100-Basic-0" "@Basic"; printf 'version 7.2.0-a\n' >> "$d/900-flipperos-Basic-7.2.0-a+0-3.conf"
+mk "900-flipperos-Basic-6.1.172+3-0.conf" "debian-0100-Basic-1" "@Basic"; printf 'version 6.1.172\n' >> "$d/900-flipperos-Basic-6.1.172+3-0.conf"
 mk "800-flipperos-TV-Media-Box-7.2.0-a.conf" "debian-1200-TV-Media-Box-0" "@TV-Media-Box"; printf 'version 7.2.0-a\n' >> "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf"
 ck "order first"  "$(basename "$(sorted_entries | sed -n 1p)")" "800-flipperos-TV-Media-Box-7.2.0-a.conf"
-ck "order second" "$(basename "$(sorted_entries | sed -n 2p)")" "900-flipperos-Desktop-7.2.0-a+0-3.conf"
-ck "order last"   "$(basename "$(sorted_entries | sed -n 3p)")" "900-flipperos-Desktop-6.1.172+3-0.conf"
+ck "order second" "$(basename "$(sorted_entries | sed -n 2p)")" "900-flipperos-Basic-7.2.0-a+0-3.conf"
+ck "order last"   "$(basename "$(sorted_entries | sed -n 3p)")" "900-flipperos-Basic-6.1.172+3-0.conf"
 
 rm -rf "$d"
 [ "$fail" = 0 ] && echo "all key helpers ok" || echo "FAILURES"

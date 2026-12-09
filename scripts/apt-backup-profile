@@ -90,10 +90,10 @@ slugify() { printf '%s' "$1" | tr '[:space:]' '-' | tr -cd 'A-Za-z0-9-' | sed 's
 
 # The name a backup takes ($1 = slug), in the @<base>__<label>__ shape the boot menu reads as a
 # profile a user made: it shows the label alone, in brackets, dashes as spaces, and offers Rename
-# and Delete. <base> is the origin _stock's base (@Desktop_974_stock -> Desktop, boot.rs
+# and Delete. <base> is the origin _stock's base (@Basic_974_stock -> Basic, boot.rs
 # origin_base), or what stands before the first '__' when there is no origin. The label says what
 # the backup came from, as a clone's does (boot.rs clone_dest), then '--' and the typed name:
-# @Desktop__Desktop--Before-install-btop__.
+# @Basic__Basic--Before-install-btop__.
 backup_name() {
     _b=""
     _o=$(sed -n 's/^origin_stock_name=//p' /etc/profile_origin 2>/dev/null | head -n1)

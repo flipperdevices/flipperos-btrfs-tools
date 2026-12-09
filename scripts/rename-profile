@@ -1,7 +1,7 @@
 #!/bin/sh
 # rename-profile <@old> <@new> - rename a bootable PROFILE at the btrfs top level (as listed by
 # list-profiles) and reissue its BLS boot entry under the new name. Both are top-level names
-# (e.g. @Desktop-2). The profile keeps its contents and btrfs parent; only its name and boot
+# (e.g. @Basic-2). The profile keeps its contents and btrfs parent; only its name and boot
 # entry change. Cannot rename the currently booted profile (boot into another first).
 # Works via a subvolid=5 (top-level) mount.
 #
@@ -37,7 +37,7 @@ old=$1; new=$2
 
 need_root
 need_btrfs
-case "$old" in *..*|/*|*/*) die "Invalid name: $old (top-level names only, e.g. @Desktop-2)" ;; esac
+case "$old" in *..*|/*|*/*) die "Invalid name: $old (top-level names only, e.g. @Basic-2)" ;; esac
 validate_profile_name "$new"
 [ "$old" = "$new" ] && die "Old and new names are the same"
 is_reserved_subvol "$new" && die "Refusing to use reserved name: $new"

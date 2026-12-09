@@ -50,11 +50,11 @@ is_reserved_subvol() {
 # A profile name that works in rootflags=subvol=: a leading '@' and only [A-Za-z0-9_-].
 validate_profile_name() {
     case "$1" in
-        *..*|/*|*/*) die "Invalid profile name: $1 (top-level name only, e.g. @Desktop-2)" ;;
+        *..*|/*|*/*) die "Invalid profile name: $1 (top-level name only, e.g. @Basic-2)" ;;
     esac
     case "$1" in
         @?*) ;;
-        *) die "Profile name must start with '@' (e.g. @Desktop-2): $1" ;;
+        *) die "Profile name must start with '@' (e.g. @Basic-2): $1" ;;
     esac
     case "$1" in
         *[!@A-Za-z0-9_-]*) die "Profile name has symbols that are not allowed: $1 (use only letters, digits, '-', '_')" ;;
@@ -254,7 +254,7 @@ with_bls() {
 
 # Stamp a _stock's origin marker (/etc/profile_origin), which snapshots inherit, so
 # migrate-profile finds a profile's base by name after the parent chain is broken.
-# $1 = the stock's mounted dir, $2 = the stock's name (e.g. @Desktop_744_stock).
+# $1 = the stock's mounted dir, $2 = the stock's name (e.g. @Basic_744_stock).
 stamp_stock_origin() {
     printf 'origin_stock_name=%s\n' "$2" > "$1/etc/profile_origin"
 }

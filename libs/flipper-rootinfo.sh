@@ -9,7 +9,7 @@
 [ -n "${_FLIPPER_ROOTINFO:-}" ] && return 0
 _FLIPPER_ROOTINFO=1
 
-# The subvolume mounted at / (e.g. @Desktop), empty if there is none. findmnt cannot answer inside a
+# The subvolume mounted at / (e.g. @Basic), empty if there is none. findmnt cannot answer inside a
 # chroot, so fall back to asking btrfs.
 booted_subvol() {
     _cs=$(findmnt -nro FSROOT / 2>/dev/null | sed 's,^/,,')

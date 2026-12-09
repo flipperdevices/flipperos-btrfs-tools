@@ -187,7 +187,7 @@ dst=${2:-current}
 case "$src" in
     *..*|/*)      die "Invalid src: $src" ;;
     @snapshots/*) case "${src#@snapshots/}" in ''|*/*) die "Invalid src: $src (use @snapshots/<name>)" ;; esac ;;
-    */*)          die "Invalid src: $src (top-level profile, e.g. @Desktop, or @snapshots/<name>)" ;;
+    */*)          die "Invalid src: $src (top-level profile, e.g. @Basic, or @snapshots/<name>)" ;;
 esac
 
 [ -d "$TOP/$src" ] || die "No such profile: $src"

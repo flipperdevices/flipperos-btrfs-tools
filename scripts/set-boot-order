@@ -6,7 +6,7 @@
 #
 # The key is the os-release id plus a suffix this image owns (see flipper-bls.sh):
 #
-#     debian-0100-Desktop-0
+#     debian-0100-Basic-0
 #            │└┬┘ └──┬──┘ └── rank:     0 = the profile's chosen kernel, 1 = its others
 #            │ │     └─────── profile
 #            │ └───────────── band, ascending, from the profile list

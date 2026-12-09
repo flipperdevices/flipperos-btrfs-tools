@@ -170,7 +170,7 @@ target_profiles() {
 }
 
 # The menu slot (900, 800, ...) of the listed profile that btrfs parent $1 belongs to: the
-# exact name or its _stock/_<stamp>. A hyphen-suffixed clone (@Desktop-2) must not match, so
+# exact name or its _stock/_<stamp>. A hyphen-suffixed clone (@Basic-2) must not match, so
 # origin_base_depth can walk through it. Empty if none.
 profile_base_nn() {
     _want="$1"; _pf="${PROFILES:-/etc/kernel/flipper-profiles}"; [ -f "$_pf" ] || return 0
@@ -261,7 +261,7 @@ write_entry() {
 }
 
 # The paths of the named overlays, next to the DTBs; nothing and non-zero if one is missing.
-# $1 = subvol prefix (e.g. /@Desktop); remaining args = overlay names
+# $1 = subvol prefix (e.g. /@Basic); remaining args = overlay names
 overlay_paths() {
     _pfx="$1"; shift
     _paths=""
@@ -276,7 +276,7 @@ overlay_paths() {
 # The user's drop-in overlays: every *.dtbo under a root's /etc/kernel/dtbo. OVERLAY_USER_ROOT
 # says whose ("" = the running root); the in-entry path is always the subvol-prefixed one.
 OVERLAY_USER_PATH=/etc/kernel/dtbo
-# $1 = subvol prefix (e.g. /@Desktop)
+# $1 = subvol prefix (e.g. /@Basic)
 user_overlay_paths() {
     _udir="${OVERLAY_USER_ROOT:-}$OVERLAY_USER_PATH"
     [ -d "$_udir" ] || return 0
@@ -363,7 +363,7 @@ dt_overlay_line() {
 }
 
 # The base profile of a derived root, from its /etc/profile_origin marker
-# (origin_stock_name=@Desktop_959_stock -> @Desktop). Empty if unmarked.
+# (origin_stock_name=@Basic_959_stock -> @Basic). Empty if unmarked.
 # $1 = mounted path
 origin_base_of() {
     _po="${1:-/}/etc/profile_origin"; [ -r "$_po" ] || return 0
@@ -372,7 +372,7 @@ origin_base_of() {
 
 # The factory overlay names of the listed profile whose rootflags select $1, leading '!'
 # stripped. Empty if not a listed profile.
-# $1 = base subvol (e.g. @Desktop)
+# $1 = base subvol (e.g. @Basic)
 profile_dtbos_for() {
     _want="$1"; _pf="${PROFILES:-/etc/kernel/flipper-profiles}"; [ -f "$_pf" ] || return 0
     while IFS='|' read -r _t _s _e _g _d _l; do

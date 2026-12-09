@@ -1,6 +1,6 @@
 #!/bin/sh
 # list-profiles - list the bootable PROFILES at the btrfs top level: the profile roots
-# (@Desktop, @Minimal, ...) and @<profile>_old_* leftovers from create-profile. KIND tags each
+# (@Basic, @Router, ...) and @<profile>_old_* leftovers from create-profile. KIND tags each
 # (profile/old); PARENT is what it was snapshotted from (via Parent UUID); ORIGIN is the _stock
 # base it was built from (origin_stock_name from /etc/profile_origin, '-' if none). Names are
 # top-level paths (what create-profile/rename-profile/delete-profile take). The booted profile is

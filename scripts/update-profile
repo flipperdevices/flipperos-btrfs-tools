@@ -6,7 +6,7 @@
 # --force also takes a build that is not newer than the profile's, to go back to an older one or
 # reinstall its own.
 #
-# The build is looked up among the rootfs builds on the artifact server, its Minimal _stock
+# The build is looked up among the rootfs builds on the artifact server, its Basic _stock
 # fetched in full and the profile's own as an increment over it, each received as it arrives and
 # checked against the build's sha256 on the way: one that breaks off or does not match is deleted
 # before anything is built from it. The profile is then renamed <@profile>-obsolete-<its build>, with a
@@ -61,6 +61,8 @@ set -eu
 . /usr/lib/flipper-btrfs.sh
 
 URL="${FLIPPER_UPDATE_URL:-https://dl-linux-images.flipp.dev/rootfs/}"
+# The kind every other _stock of a build is an increment over.
+BASE=Basic
 
 usage() {
     cat <<EOF
@@ -168,7 +170,7 @@ swap_in() {
     with_bls "boot entry not removed for $1" remove_root_entries "$1"
 }
 
-# What a kept build of $PROFILE is called: "$kept_head<build>", e.g. @Desktop-obsolete-1230.
+# What a kept build of $PROFILE is called: "$kept_head<build>", e.g. @Basic-obsolete-1230.
 kept_head="$PROFILE-obsolete-"
 
 # Sets kept to the newest kept build, the one the last update kept, and _kb to its number; empty
@@ -199,14 +201,19 @@ if [ "$ROLLBACK" = 1 ]; then
     fi
     exit 0
 fi
-# Sets kind and build (cur) from the origin _stock of profile $1, @Desktop_1193_stock -> Desktop
-# and 1193, and origin to its name; false when it has none with a build number.
+# Sets kind and build (cur) from the origin _stock of profile $1, @Basic_1193_stock -> Basic
+# and 1193, and origin to its name; false when it has none with a build number. A kind from
+# before the profiles were renamed takes its new name, which is what newer builds ship.
 origin_of() {
     origin=$(sed -n 's/^origin_stock_name=//p' "$TOP/$1/etc/profile_origin" 2>/dev/null | head -n1)
     case "$origin" in @?*_[0-9]*_stock) ;; *) return 1 ;; esac
     _o=${origin#@}; _o=${_o%_stock}
     cur=${_o##*_}; kind=${_o%_*}
     case "$cur" in *[!0-9]*|"") return 1 ;; esac
+    case "$kind" in
+        Minimal|No-Graphics) kind=$BASE ;;
+        Desktop) kind=Desktop-Computer ;;
+    esac
 }
 
 if [ "$EVERY" = 0 ]; then
@@ -256,7 +263,7 @@ file_info() {
 }
 
 # The files build $1 needs fetched for the kinds of profile after it (default: this profile's),
-# into need. A kind's _stock arrives as an increment over the Minimal one, so Minimal is needed
+# into need. A kind's _stock arrives as an increment over the $BASE one, so $BASE is needed
 # only while one of theirs is not here yet, and then only if it is not here either. False when
 # the build has no such file.
 need_for() {
@@ -266,8 +273,8 @@ need_for() {
     for _k in "$@"; do
         case " $need " in *" ${_k}_${_nb}_stock_inc_pack.zst "*) continue ;; esac
         [ -e "$TOP/@stock-snapshots/@${_k}_${_nb}_stock" ] && continue
-        [ -e "$TOP/@stock-snapshots/@Minimal_${_nb}_stock" ] || _min="Minimal_${_nb}_stock_pack.zst"
-        [ "$_k" = Minimal ] || need="$need ${_k}_${_nb}_stock_inc_pack.zst"
+        [ -e "$TOP/@stock-snapshots/@${BASE}_${_nb}_stock" ] || _min="${BASE}_${_nb}_stock_pack.zst"
+        [ "$_k" = "$BASE" ] || need="$need ${_k}_${_nb}_stock_inc_pack.zst"
     done
     need="$_min$need"
     bytes=0

@@ -1,6 +1,6 @@
 #!/bin/sh
 # delete-profile <@profile> - delete a bootable PROFILE at the btrfs top level (as listed by
-# list-profiles): a profile root (@Desktop, @Desktop-2, ...) or an @<profile>_old_* leftover. Also
+# list-profiles): a profile root (@Basic, @Basic-2, ...) or an @<profile>_old_* leftover. Also
 # removes its BLS boot entry. For @snapshots restore points and _stock golden bases (under
 # @stock-snapshots), use delete-snapshot.
 # Confirms once; AGAIN if the target is read-only. Refuses layout subvolumes and the currently

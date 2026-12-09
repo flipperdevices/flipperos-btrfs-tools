@@ -74,7 +74,7 @@ ships from flipperone-linux-build-scripts, not from here.
 
 There is no marker anywhere saying what boots. Entries are sorted, and **the first entry boots**:
 
-    sort-key   debian-0100-Desktop-0
+    sort-key   debian-0100-Basic-0
                │      │└┬┘ └──┬──┘ └── rank:     0 = the profile's chosen kernel, 1 = its others
                │      │ │     └─────── profile
                │      │ └───────────── band, ascending: 1000 - the filename band

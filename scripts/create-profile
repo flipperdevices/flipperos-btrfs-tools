@@ -77,14 +77,14 @@ case "$src_name" in *..*|/*) die "Invalid source name: $src_name" ;; esac
 mount_top
 
 src_rel=$(resolve_rel "$src_name")
-[ -n "$src_rel" ] || die "No such source: $src_name (e.g. @snapshots/@Minimal, @Desktop_stock)"
+[ -n "$src_rel" ] || die "No such source: $src_name (e.g. @snapshots/@Basic, @Router_stock)"
 src="$TOP/$src_rel"
 
 case "$dest" in
     # 'current' is the booted profile, which does not exist on another filesystem; resolving
     # it there by name would move the user's profile aside.
     current|booted|"") rel=$(target_running_subvol)
-                       [ -n "$rel" ] || die "No booted profile on $ROOTDEV to default <@dest> to; pass an explicit <@dest> (e.g. @Desktop-2)" ;;
+                       [ -n "$rel" ] || die "No booted profile on $ROOTDEV to default <@dest> to; pass an explicit <@dest> (e.g. @Basic-2)" ;;
     *)                 rel=$dest; validate_profile_name "$rel" ;;
 esac
 is_reserved_subvol "$rel" && die "Refusing to write reserved subvolume: $rel"

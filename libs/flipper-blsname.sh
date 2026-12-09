@@ -3,7 +3,7 @@
 #
 # What boots is the first entry in the order, and these two names carry all of it:
 #
-#   sort-key   debian-0100-Desktop-0
+#   sort-key   debian-0100-Basic-0
 #              │      │└┬┘ └──┬──┘ └── rank:     0 = the profile's chosen kernel, 1 = its others
 #              │      │ │     └─────── profile, as the entry token spells it
 #              │      │ └───────────── band, ascending: 1000 - the filename band, so this order is
@@ -13,7 +13,7 @@
 #              └────────────────────── the os-release id, which the BLS spec asks for and which it
 #                                       allows to carry "an additional suffix"
 #
-#   file name  900-flipperos-Desktop-7.2.0-ga0d2d145deeb+2-1.conf
+#   file name  900-flipperos-Basic-7.2.0-ga0d2d145deeb+2-1.conf
 #              └──────────────┬──────────────────────┘ └┬┘
 #                             │                         └── boot counter: tries left, tries done.
 #                             │                              Absent = blessed, 0 left = bad.
@@ -168,7 +168,7 @@ os_sort_key() {
 
 # Sort band from a filename band: 1000 minus the profile slot, clone depth added back, so a
 # clone sits just after its profile rather than before it. Bands step by 100, depth is below:
-#     900 -> 100    Desktop            901 -> 101    a clone of Desktop
+#     900 -> 100    Basic              901 -> 101    a clone of Basic
 #     800 -> 200    TV Media Box       802 -> 202    a clone of a clone of TV Media Box
 sort_band() {
     [ -n "${1:-}" ] || return 0
@@ -176,7 +176,7 @@ sort_band() {
     printf '%03d' "$(( 1000 - _slot + _depth ))"
 }
 
-# The band digits leading a token or id (900-flipperos-Desktop -> 900), or empty.
+# The band digits leading a token or id (900-flipperos-Basic -> 900), or empty.
 # $1 = entry token or id
 token_band() {
     case "${1%%-*}" in ''|*[!0-9]*) ;; *) printf '%s' "${1%%-*}" ;; esac

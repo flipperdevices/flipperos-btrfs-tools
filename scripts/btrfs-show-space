@@ -16,7 +16,7 @@
 #
 # Example:
 #   btrfs-show-space --quick     # usage + per-subvol space (skips the slow REFERENCED column)
-#   btrfs-show-space -q @Desktop # just @Desktop: TOTAL=.../UNIQUE=... (machine-readable)
+#   btrfs-show-space -q @Basic # just @Basic: TOTAL=.../UNIQUE=... (machine-readable)
 set -eu
 [ -r /usr/lib/flipper-btrfs.sh ] || { echo "Error: /usr/lib/flipper-btrfs.sh not found" >&2; exit 1; }
 . /usr/lib/flipper-btrfs.sh

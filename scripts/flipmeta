@@ -75,8 +75,16 @@ j2c() {
 
 # Every partition of our type on the system, as "PATH PARENTDISK SIZE". One lsblk answers both
 # which partition to use and whether it is big enough; lsblk costs more than the reads do.
+# lsblk takes the type from udev, which early in boot has not seen every disk yet, and a card's
+# partition would then win over internal storage's: a partition without one is probed directly.
+# Split on single spaces, since raw output leaves an unknown type as an empty field.
 metadata_parts() {
-    lsblk -rbno PATH,PARTTYPE,PKNAME,SIZE | awk -v t="$TYPE_GUID" '$2 == t && $3 != "" { print $1, $3, $4 }'
+    lsblk -rbno PATH,PARTTYPE,PKNAME,SIZE,TYPE |
+        awk -F '[ ]' -v t="$TYPE_GUID" '$5 == "part" && ($2 == t || $2 == "") { print $1, $3, $4, $2 == "" }' |
+        while read -r _path _disk _size _probe; do
+            [ "$_probe" = 0 ] || [ "$(blkid -p -o value -s PART_ENTRY_TYPE "$_path" 2>/dev/null)" = "$TYPE_GUID" ] || continue
+            echo "$_path $_disk $_size"
+        done
 }
 
 # Which partition to act on. -d/--device takes the same kind of value as the other tools (the

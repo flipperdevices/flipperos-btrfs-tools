@@ -161,7 +161,8 @@ boot_work() {
             case "$_t" in /usr/lib/systemd/system/*|/lib/systemd/system/*) ;; *) return 1 ;; esac
             [ -e "$PROF$_t" ] && preset_enables "${_t##*/}" ;;
         etc/passwd|etc/passwd-|etc/group|etc/group-|etc/shadow|etc/shadow-|etc/gshadow|etc/gshadow-)
-            # Only lines added, each an account whose id, in passwd or group, is below 1000.
+            # Only lines added, each an account whose id, in passwd or group, is below 1000. A
+            # backup holds the file before its last change, so it is held to the stock's file.
             case "$1" in
                 etc/shadow*)  _ids=etc/passwd ;;
                 etc/gshadow*) _ids=etc/group ;;
@@ -172,7 +173,7 @@ boot_work() {
                 FNR == NR { was[$0] = 1; next }
                 $0 in was { delete was[$0]; next }
                 !($1 in id) || id[$1] == "" || id[$1] + 0 >= 1000 { bad = 1 }
-                END { for (k in was) bad = 1; exit bad }' "$STOCK/$1" "$PROF/$1" ;;
+                END { for (k in was) bad = 1; exit bad }' "$STOCK/${1%-}" "$PROF/$1" ;;
         etc/*)
             # The same lines, but where the stock has WIFISSIDSERIAL the profile has a serial.
             grep -q WIFISSIDSERIAL "$STOCK/$1" 2>/dev/null || return 1

@@ -6,9 +6,11 @@
 # --force also takes a build that is not newer than the profile's, to go back to an older one or
 # reinstall its own.
 #
-# The build is looked up among the rootfs builds on the artifact server, its Basic _stock
-# fetched in full and the profile's own as an increment over it, each received as it arrives and
-# checked against the build's sha256 on the way: one that breaks off or does not match is deleted
+# The build is looked up in the update directory, the CDN the installer reads: each version of
+# each channel there is a bundle whose profile packs are of one rootfs build. With --dev-builds the
+# rootfs builds on the artifact server are looked in too, for builds of a branch that no bundle
+# carries. The build's Basic _stock is fetched in full and the profile's own as an increment over
+# it, each received as it arrives and checked against the build's sha256 on the way: one that breaks off or does not match is deleted
 # before anything is built from it. The profile is then renamed <@profile>-obsolete-<its build>, with a
 # boot entry of its own, and a snapshot of the new _stock made in its place (create-profile), onto
 # which the user's changes and the device identity are carried (migrate-profile --keep-identity).
@@ -35,9 +37,11 @@
 # failed", and with --progress names each profile as it starts, "@profile <@profile>".
 #
 # --list says what an update could do, one fact per line, for a program to read: "profile <name>
-# <kind> <build>", "kept <build>" when there is one to roll back to, then "build <number> <branch>
+# <kind> <build>", "kept <build>" when there is one to roll back to, then "build <number> <channel>
 # <bytes to fetch>" per newer build that has this kind of profile, newest first, or with --all
-# per build that has one, older ones too. Whether the profile may be updated is check-profile's
+# per build that has one, older ones too. The channel is the update directory's, nightly or
+# release-candidate, or for a build only the artifact server has, the branch it was made from
+# where that is not a codebase's usual one (dev otherwise). Whether the profile may be updated is check-profile's
 # to say, asked separately so the two can run at once.
 # --list --every says it for every profile: "profile <name> <kind> <build> <state>" each, with
 # check-profile's word as the state, "booted <@profile>" and "kept <build>" for the booted one
@@ -60,6 +64,7 @@ set -eu
 [ -r /usr/lib/flipper-btrfs.sh ] || { echo "Error: /usr/lib/flipper-btrfs.sh not found" >&2; exit 1; }
 . /usr/lib/flipper-btrfs.sh
 
+INDEX="${FLIPPER_UPDATE_INDEX:-https://cdn-update.flipper.net.flipp.dev/flipper-one/directory.json}"
 URL="${FLIPPER_UPDATE_URL:-https://dl-linux-images.flipp.dev/rootfs/}"
 # The kind every other _stock of a build is an increment over.
 BASE=Basic
@@ -80,8 +85,13 @@ $HELP_DEVICE
   --list       the profile, the kept version and the builds it could move to
   --all        with --list, the builds that are not newer too
   --every      every profile on the drive rather than one
+  --dev-builds also the artifact server's builds, branches included
   Update <@profile> (default: the booted one) to the _stock of rootfs build <build>,
-  carrying its config changes. Builds come from \$FLIPPER_UPDATE_URL ($URL).
+  carrying its config changes. Builds come from the update directory,
+  \$FLIPPER_UPDATE_INDEX:
+    $INDEX
+  and with --dev-builds from the artifact server too, \$FLIPPER_UPDATE_URL:
+    $URL
 EOF
 }
 
@@ -91,6 +101,7 @@ ROLLBACK=0
 LIST=0
 ALL=0
 EVERY=0
+DEVB=0
 PROGRESS=0
 DEV=""
 BUILD=""
@@ -104,6 +115,7 @@ while [ $# -gt 0 ]; do
         --all)        ALL=1 ;;
         --progress)   PROGRESS=1 ;;
         --every)      EVERY=1 ;;
+        --dev-builds) DEVB=1 ;;
         -d|--device)  shift; need_device_arg "$#"; DEV=$1 ;;
         --device=*)   DEV=${1#*=} ;;
         -h|--help)    usage; exit 0 ;;
@@ -222,43 +234,71 @@ if [ "$EVERY" = 0 ]; then
         || die "$PROFILE has no origin _stock with a build number (/etc/profile_origin: '${origin:-none}')"
 fi
 
-# The rootfs builds are listed by directory with no number, newest first.
+# The artifact server's rootfs builds, by directory with no number, newest first.
 build_dirs() {
     _bd=$(curl -fsSL "${URL}manifest.json" | jq -r '.directories | sort_by(.mtime) | reverse | .[].name') \
         || die "Cannot list the builds at $URL"
     [ -n "$_bd" ] || die "Cannot list the builds at $URL"
     printf '%s\n' "$_bd"
 }
-# The manifests of the builds named on stdin, fetched at once rather than one by one, each a
-# round trip of its own: "<file> <dir>" a line into $manifest.list, in the order given. One that
-# did not arrive is an empty or missing file.
+# Where the builds are: "<base url> <build> <channel>" a line, the update directory's newest
+# first, then with --dev-builds the artifact server's newest thirty, whose build and channel only
+# their manifest says ("-"). A directory version is a bundle: its manifest.json at the base, its
+# build that of its profile packs. A build several versions carry is listed once, as the newest.
+build_sources() {
+    # shellcheck disable=SC2016 # jq's own variables
+    _bs=$(curl -fsSL "$INDEX" | jq -r '
+        [.channels[]? | .id as $c | .versions[]? | {
+            t: (.timestamp // 0), c: $c,
+            b: ([.files[]? | select(.type == "profile-pack") | .details.profile_build][0]),
+            m: ([.files[]? | select(.type == "bundle-manifest") | .url][0])
+        } | select(.b != null and .m != null)]
+        | sort_by(-.t) | unique_by(.b) | sort_by(-.t) | .[]
+        | "\(.m | sub("manifest\\.json$"; "")) \(.b) \(.c)"') \
+        || die "Cannot read the update directory at $INDEX"
+    [ -z "$_bs" ] || printf '%s\n' "$_bs"
+    [ "$DEVB" = 0 ] || build_dirs | head -n 30 | sed "s|^|$URL|; s|\$| - -|"
+}
+# The lines of build_sources whose build is newer than $1, or might be ("-"); all with --all.
+newer_than() {
+    awk -v n="$1" -v all="$ALL" 'all == 1 || $2 == "-" || $2 + 0 > n + 0'
+}
+# The manifests of the builds build_sources gives on stdin, fetched at once rather than one by
+# one, each a round trip of its own: "<file> <base> <build> <channel>" a line into
+# $manifest.list, in the order given. One that did not arrive is an empty or missing file.
 fetch_manifests() {
     set --
     : > "$manifest.list"
-    while read -r _d; do
+    while read -r _d _b _c; do
         [ -n "$_d" ] || continue
         _mi=$((_mi + 1))
         TOP_TMPFILES="$TOP_TMPFILES $manifest.b$_mi $manifest.b$_mi.files"
-        set -- "$@" -o "$manifest.b$_mi" "$URL${_d}manifest.json"
-        echo "$manifest.b$_mi $_d" >> "$manifest.list"
+        set -- "$@" -o "$manifest.b$_mi" "${_d}manifest.json"
+        echo "$manifest.b$_mi $_d $_b $_c" >> "$manifest.list"
     done
     [ $# = 0 ] || curl -fsSL -Z --parallel-max 30 "$@" 2>/dev/null || true
 }
-# $manifest's build number into _n and the branch of build-scripts it was made from, which is
-# what a channel is, into _branch; its files into $manifest.files, "<path> <size> <sha256>" a
-# line after those two. All with one jq, which takes a while to start.
+# $manifest's build into _n and its channel into _branch, $1 and $2 when build_sources knew
+# them; its files into $manifest.files, "<path> <size> <sha256>" a line after those two. An
+# artifact server build's channel is the first branch in it that is not a codebase's usual one,
+# dev when there is none. All with one jq, which takes a while to start.
 read_manifest() {
     jq -r '.build.number,
-        ([.sourcestamps[]? | select(.codebase == "buildscripts") | .branch][0] // "-"),
+        ([.sourcestamps[]? | .branch | select(. as $b
+            | ["dev", "master", "main", "flipper-devel", "release-6.1"] | index($b) | not)][0]
+            // "dev"),
         (.files[] | "\(.path) \(.size) \(.sha256)")' "$manifest" > "$manifest.files" 2>/dev/null \
         || : > "$manifest.files"
     { read -r _n; read -r _branch; } < "$manifest.files" || true
+    [ "${1:--}" = - ] || _n=$1
+    [ "${2:--}" = - ] || _branch=$2
 }
-# $1 = file name -> its size and sha256 from read_manifest's list, empty if the build has no
-# such file. The shell's own read, as this is asked often.
+# $1 = file name -> its size, sha256 and path under the build's base from read_manifest's list,
+# empty if the build has no such file. A bundle keeps the packs in profile-packs/. The shell's own
+# read, as this is asked often.
 file_info() {
     while read -r _fp _fs _fh; do
-        [ "$_fp" != "$1" ] || { echo "$_fs $_fh"; return 0; }
+        case "$_fp" in "$1"|"profile-packs/$1") echo "$_fs $_fh $_fp"; return 0 ;; esac
     done < "$manifest.files"
 }
 
@@ -288,23 +328,25 @@ need_for() {
 # $1 = percent, $2 = the step under way
 progress() { [ "$PROGRESS" = 0 ] || printf '@progress %s %s\n' "$1" "$2"; }
 
-# The directory of build $BUILD into bdir, its manifest into $manifest, looked for thirty
-# builds at a time.
+# The base URL of build $BUILD into bdir, its manifest into $manifest, looked for thirty
+# builds at a time; the update directory's first, so a build it has comes from there.
 find_build() {
     bdir=""
-    _left=$(build_dirs)
+    _left=$(build_sources | awk -v b="$BUILD" '$2 == b || $2 == "-"')
     while [ -n "$_left" ] && [ -z "$bdir" ]; do
         fetch_manifests <<EOF
 $(printf '%s\n' "$_left" | head -n 30)
 EOF
         _left=$(printf '%s\n' "$_left" | tail -n +31)
-        while read -r _m _d; do
+        while read -r _m _d _b _c; do
             [ -s "$_m" ] || continue
-            manifest=$_m; read_manifest
+            manifest=$_m; read_manifest "$_b" "$_c"
             [ "$_n" = "$BUILD" ] && { bdir=$_d; break; }
         done < "$manifest.list"
     done
-    [ -n "$bdir" ] || die "No rootfs build $BUILD at $URL"
+    [ -n "$bdir" ] && return 0
+    [ "$DEVB" = 0 ] || die "No rootfs build $BUILD in the update directory or at $URL"
+    die "No rootfs build $BUILD in the update directory (--dev-builds looks at $URL too)"
 }
 
 # The profiles --every takes: every root at the top level but the reserved ones, the leftovers of
@@ -374,13 +416,17 @@ EOF
             find_kept
             [ -z "$kept" ] || echo "kept $_kb"
         fi
+        _oldest=$(printf '%s' "$table" | awk 'NF { print $3 }' | sort -n | head -n1)
         fetch_manifests <<EOF
-$(build_dirs | head -n 30)
+$(build_sources | newer_than "$_oldest")
 EOF
-        while read -r manifest _d; do
+        _seen=" "
+        while read -r manifest _d _b _c; do
             [ -s "$manifest" ] || continue
-            read_manifest
+            read_manifest "$_b" "$_c"
             case "$_n" in ""|*[!0-9]*) continue ;; esac
+            case "$_seen" in *" $_n "*) continue ;; esac
+            _seen="$_seen$_n "
             _kinds=""
             while read -r _p _k _c _s; do
                 [ -n "$_p" ] || continue
@@ -432,6 +478,7 @@ EOF
         _from=$(printf '%s' "$table" | awk -v p="$_p" '$1 == p { print $3 }')
         set -- --progress
         [ "$FORCE" = 0 ] || set -- "$@" --force
+        [ "$DEVB" = 0 ] || set -- "$@" --dev-builds
         [ "$DRY" = 0 ] || set -- "$@" --dry-run
         # Each run's bar is its share of this one. Its stdin is not ours, which is the plan.
         { tool "$0" "$@" "$BUILD" "$_p" </dev/null; echo $? > "$migrc"; } | while IFS= read -r _l; do
@@ -463,12 +510,15 @@ if [ "$LIST" = 1 ]; then
     [ -z "$kept" ] || echo "kept $_kb"
     # The newest builds only, and only those after this one that carry its kind of profile.
     fetch_manifests <<EOF
-$(build_dirs | head -n 30)
+$(build_sources | newer_than "$cur")
 EOF
-    while read -r manifest _d; do
+    _seen=" "
+    while read -r manifest _d _b _c; do
         [ -s "$manifest" ] || continue
-        read_manifest
+        read_manifest "$_b" "$_c"
         case "$_n" in ""|*[!0-9]*) continue ;; esac
+        case "$_seen" in *" $_n "*) continue ;; esac
+        _seen="$_seen$_n "
         [ "$ALL" = 1 ] || [ "$_n" -gt "$cur" ] || continue
         need_for "$_n" || continue
         echo "build $_n $_branch $bytes"
@@ -504,7 +554,7 @@ fi
 
 find_build
 need_for "$BUILD" || die "Build $BUILD has no $kind _stock"
-echo "build $BUILD: $URL$bdir"
+echo "build $BUILD: $bdir"
 echo "to fetch:${need:- nothing}${need:+ ($(human "$bytes"))}"
 
 # A received stream unpacks to a few times its size; ask for four.
@@ -561,12 +611,13 @@ _done=0
 for _f in $need; do
     _i=$(file_info "$_f")
     _size=${_i%% *}
+    _sha=${_i#* }; _path=${_sha#* }; _sha=${_sha%% *}
     _name=@${_f%_pack.zst}; _name=${_name%_inc}
     echo "fetching $_f ($(human "$_size"))..."
     echo "0" > "$state"
     (
         {
-            { fetch_stream "$URL$bdir$_f" "$_size" && _r=0 || _r=$?; echo "$_r" > "$fetchrc"; } \
+            { fetch_stream "$bdir$_path" "$_size" && _r=0 || _r=$?; echo "$_r" > "$fetchrc"; } \
                 | tee /dev/fd/4 \
                 | { tool receive-snapshot - 4>&- >&3 && _r=0 || _r=$?; echo "$_r" > "$recvrc"; }
         } 4>&1 | sha256sum > "$sums"
@@ -585,7 +636,7 @@ for _f in $need; do
         *) die "Download failed: $_f" ;;
     esac
     [ "$(cat "$recvrc")" = 0 ] || die "Receive failed: $_f"
-    if [ "$(cut -d' ' -f1 "$sums")" != "${_i#* }" ]; then
+    if [ "$(cut -d' ' -f1 "$sums")" != "$_sha" ]; then
         tool delete-snapshot -y "$_name" >/dev/null || echo "Warning: could not delete $_name" >&2
         die "Checksum mismatch on $_f; $_name deleted, run again to fetch it anew"
     fi

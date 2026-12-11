@@ -194,13 +194,17 @@ if [ "$hard_reset" = 1 ]; then
     sync
     # top_cleanup would need umount and sleep, which cannot be exec'd once the root is gone.
     trap - EXIT INT TERM HUP
-    # From inside the top-level mount by a relative name: --commit-after re-resolves the path
-    # once the subvolume is gone, and an absolute one leads through the root that went away.
     cd "$TOP" || die "Cannot enter $TOP; nothing deleted"
-    btrfs subvolume delete --commit-after "./${aside##*/}" >/dev/null || true
+    # Nothing can be exec'd once the root is gone, so the wait before reboot starts now.
+    sleep 2 & timer=$!
+    # No --commit-after: btrfs-progs resolves the mount through / to commit, and fails. The
+    # sysrq sync commits the delete instead.
+    btrfs subvolume delete "./${aside##*/}" >/dev/null || true
     # Whatever happened, a system that cannot exec anything is better restarted than stranded.
     echo s >&9
     echo u >&9
+    # Sync and remount are queued work and reboot is not: let them finish first.
+    wait "$timer" || true
     echo b >&9
     echo "Reset did not take: power-cycle now. The root this system was using is deleted, so" >&2
     echo "nothing new can start here; '$rel' is in place and will boot." >&2

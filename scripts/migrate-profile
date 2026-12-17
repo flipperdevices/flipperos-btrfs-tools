@@ -249,7 +249,33 @@ btrfs receive --dump -f "$WORK/stream" >"$WORK/dump" 2>/dev/null \
 # Classify each op path: C=changed / D=deleted (in migrated scope), S=skipped (a real user change
 # outside scope, reported not carried), noise (package/shared/transient/identity/temp) is dropped.
 snapname=".migrate-src-$$"
-RUNTIME_STATE="$RUNTIME_STATE" LC_ALL=C awk -v snap="$snapname" "$DUMP_AWK"'
+
+# btrfs send moves a directory with one rename and lists nothing under it, so the files a user
+# left alone in a directory they renamed or moved never reached dst, and the directory came back
+# at its old place there. Spell such a move out: every path src has under the new name counts as
+# changed, every path the ancestor has under the old name as deleted. They go through the same
+# noise filter and path_differs as the paths the dump names.
+LC_ALL=C awk -v pre="./$snapname/" "$DUMP_AWK"'
+{
+    n = dump_fields($0); if (F[1] != "rename") next
+    for (i = 3; i <= n; i++) if (F[i] ~ /^dest=/) {
+        o = dump_path(F[2]); d = dump_path(substr(F[i], 6))
+        if (index(o, pre) == 1 && index(d, pre) == 1) {
+            print substr(o, length(pre) + 1); print substr(d, length(pre) + 1)
+        }
+        break
+    }
+}' "$WORK/dump" > "$WORK/renames"
+: > "$WORK/moved"
+while IFS= read -r _from && IFS= read -r _to; do
+    if [ -d "$TOP/$base_rel/$_from" ] && [ ! -L "$TOP/$base_rel/$_from" ]; then
+        (cd "$TOP/$base_rel" && find "./$_from" -mindepth 1) | sed 's,^\./,D ,' >> "$WORK/moved"
+    fi
+    if [ -d "$SRCSNAP/$_to" ] && [ ! -L "$SRCSNAP/$_to" ]; then
+        (cd "$SRCSNAP" && find "./$_to" -mindepth 1) | sed 's,^\./,C ,' >> "$WORK/moved"
+    fi
+done < "$WORK/renames"
+RUNTIME_STATE="$RUNTIME_STATE" LC_ALL=C awk -v snap="$snapname" -v moved="$WORK/moved" "$DUMP_AWK"'
 BEGIN { nrt = split(ENVIRON["RUNTIME_STATE"], rt, "\n") }
 function strip(p,  s){ s="./" snap "/"; if (index(p,s)==1) return substr(p, length(s)+1); return "" }
 # Denylist: migrate everything the user changed EXCEPT known-useless paths. 1 = noise, 0 = migrate.
@@ -275,6 +301,7 @@ function is_noise(p,   i) {
     return 0
 }
 function emit(tag, p){ if (p=="" || p ~ /^o[0-9]+-[0-9]+/) return; if (is_noise(p)) print "N", p; else print tag, p }
+FILENAME == moved { emit(substr($0, 1, 1), substr($0, 3)); next }
 {
     n=dump_fields($0); op=F[1]; p=dump_path(F[2])
     if (op=="rename") {
@@ -286,7 +313,7 @@ function emit(tag, p){ if (p=="" || p ~ /^o[0-9]+-[0-9]+/) return; if (is_noise(
     # X: an xattr change, which path_differs cannot see, so it alone keeps the path
     if (op=="set_xattr"||op=="remove_xattr") { emit("X", strip(p)); emit("C", strip(p)); next }
     if (op ~ /^(write|update_extent|truncate|mkfile|mknod|mkfifo|symlink|link|mkdir|clone|chmod|chown|utimes)$/) { emit("C", strip(p)); next }
-}' "$WORK/dump" | sort -u > "$WORK/ops"
+}' "$WORK/dump" "$WORK/moved" | sort -u > "$WORK/ops"
 sed -n 's/^C //p' "$WORK/ops" | sort -u > "$WORK/changed"
 sed -n 's/^D //p' "$WORK/ops" | sort -u > "$WORK/deleted.all"
 sed -n 's/^N //p' "$WORK/ops" | sort -u > "$WORK/noise"

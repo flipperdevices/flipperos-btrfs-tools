@@ -51,7 +51,9 @@ Usage: boot-profile [--dry-run] [--no-pivot] [-d|--device DEV] <entry|@profile>
   --initramfs F     kexec this initramfs (.cpio, .cpio.zst) on the running kernel and the
                     running device tree, which is what testing an initramfs means
   --kernel F        with --initramfs, boot that kernel instead of the running one
-  --cmdline STR     the command line to boot with, in place of the running one
+  --cmdline STR     the command line to boot with. Without it, --image boots with the
+                    bootargs of its own device tree, and anything else with the running
+                    line
 $HELP_DEVICE
 EOF
 }
@@ -364,7 +366,7 @@ boot_raw() {
     # kernel; an image being tested is the thing being changed, so the option would be
     # a no-op and is refused rather than ignored.
     [ "$no_pivot" = 0 ] || die "--no-pivot only means anything for a profile; --image and --initramfs never pivot"
-    _k=; _i=; _dtb=; _what=
+    _k=; _i=; _dtb=; _what=; _fitargs=
 
     if [ -n "$image" ]; then
         [ -r "$image" ] || die "cannot read $image"
@@ -384,6 +386,8 @@ boot_raw() {
             fit_extract "$image" "$_fn" "$_dtb"
             fit_uncompress "$_dtb" \
                 "$(fdtget -ts "$image" "/images/$_fn" compression 2>/dev/null)"
+            # The image's own command line, when its device tree carries one.
+            _fitargs=$(fdtget -ts "$_dtb" /chosen bootargs 2>/dev/null) || _fitargs=
             # A shipped device tree describes the board and not its RAM, exactly as a
             # profile's does, so it needs the same node copied onto it.
             graft_firmware_memory "$_dtb"
@@ -404,7 +408,7 @@ boot_raw() {
         _what=$initramfs
     fi
 
-    _cl=${cmdline:-$(cat /proc/cmdline)}
+    _cl=${cmdline:-${_fitargs:-$(cat /proc/cmdline)}}
     say "kexec: kernel ${_k}${_i:+, initrd $_i}, dtb $_dtb"
     say "kexec: command line: $_cl"
     kexec_wait kexec --kexec-syscall --no-checks -l "$_k" ${_i:+--initrd="$_i"} \

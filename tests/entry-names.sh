@@ -45,7 +45,7 @@ ck "key no os"   "$(make_sort_key 1 500 @Desktop-Computer 1)"    "1500-Desktop-C
 d=$(mktemp -d); ENTRIES="$d"
 mk() { printf 'title x\nsort-key   %s\noptions    root=UUID=y rootflags=subvol=%s ro\nlinux /x\n' "$2" "$3" > "$d/$1"; }
 mk "900-flipperos-Basic-7.2.0-a+3-0.conf"      "debian-0100-Basic-0"          "@Basic"
-mk "900-flipperos-Basic-7.2.0-b+3-0.conf"      "debian-0100-Basic-1"          "@Basic"
+mk "900-flipperos-Basic-7.2.0-b+3-0.conf"      "debian-0100-Basic-0"          "@Basic"
 mk "800-flipperos-TV-Media-Box-7.2.0-a.conf"     "debian-1200-TV-Media-Box-0"     "@TV-Media-Box"
 mk "901-flipperos-Basic__Before-up__-7.2.0.conf" "debian-1101-Basic__Before-up__-0" "@Basic__Before-up__"
 
@@ -64,9 +64,13 @@ ck "auto digit unknown"   "$(profile_auto_digit @Router)"        "1"
 # A new entry always leads its profile, and the profile's other entries step down to
 # rank 1: installing a kernel is asking to boot it.
 SORT_KEY_OS=debian
+unrelated_entry="$d/901-flipperos-Basic__Before-up__-7.2.0.conf"
+cp "$unrelated_entry" "$W/unrelated.before"
 demote_others @Basic 900-flipperos-Basic-7.2.0-b >/dev/null
 ck "demoted the other"    "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.conf" rank)" "1"
-ck "left the named one"   "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-b+3-0.conf" rank)" "1"
+ck "left the named one"   "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-b+3-0.conf" rank)" "0"
+ck "left unrelated profile" "$(cmp -s "$unrelated_entry" "$W/unrelated.before" && printf yes)" "yes"
+ck "left dashed profile"  "$(sort_key_field "$d/800-flipperos-TV-Media-Box-7.2.0-a.conf" rank)" "0"
 
 ck "files for id" "$(ENTRIES=$d entry_files_for 900-flipperos-Basic-7.2.0-a | wc -l | tr -d ' ')" "1"
 

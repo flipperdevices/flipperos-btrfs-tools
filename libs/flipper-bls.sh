@@ -290,7 +290,7 @@ user_overlay_paths() {
 }
 
 # BASE_OPTS from CONF_ROOT/cmdline plus this kernel's console layout: FIQ kernels get
-# console=ttyFIQ0, mainline ttyS0 + ttyS4 + fbcon=map:1.
+# console=ttyFIQ0, mainline ttyS0 + ttyS4.
 compute_base_opts() {
     # BusyBox grep has neither -G nor \s; a character class works in both.
     if [ -f "$CONF_ROOT/cmdline" ]; then
@@ -323,7 +323,7 @@ compute_base_opts() {
         BASE_OPTS="$(echo " $BASE_OPTS " | sed 's/ console=ttyS4,1500000n8 / /g')"
         BASE_OPTS="$(trim "$BASE_OPTS") console=ttyS4,1500000n8"
         BASE_OPTS="$(echo " $BASE_OPTS " | sed 's/ console=ttyFIQ0,1500000n8 / /g')"
-        BASE_OPTS="$(trim "$BASE_OPTS") fbcon=map:1"
+        BASE_OPTS="$(trim "$BASE_OPTS")"
     fi
 }
 

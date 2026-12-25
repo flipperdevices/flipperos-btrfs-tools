@@ -68,15 +68,17 @@ version_at_least() {
 # The entry id: the file name without counter or suffix, stable across attempts.
 # $1 = a path or file name
 entry_id_of() {
-    _e="${1##*/}"; _e="${_e%.conf}"; printf '%s' "${_e%%+*}"
+    _e="${1##*/}"; _e="${_e%.conf}"; printf '%s' "${_e%"$(entry_counter_of "$_e")"}"
 }
 
-# The boot counter as named ("+2-1"), or empty for a blessed entry.
+# The boot counter as named ("+2-1"), or empty for a blessed entry. Only numbers after the
+# last plus are a counter: a release has pluses of its own (7.1.3+deb14-arm64, 7.3.0-rc2+).
 # $1 = a path or file name
 entry_counter_of() {
     _e="${1##*/}"; _e="${_e%.conf}"
-    case "$_e" in *+*) printf '%s' "+${_e#*+}" ;; esac
-    return 0
+    case "$_e" in *+*) _c="${_e##*+}" ;; *) return 0 ;; esac
+    case "$_c" in ''|*[!0-9-]*|-*|*-|*-*-*) return 0 ;; esac
+    printf '+%s' "$_c"
 }
 
 # Tries left, or empty without a counter. Zero is 'bad': sorts last, still bootable by name.
@@ -93,7 +95,8 @@ new_counter() { printf '+%s-0' "$BLS_TRIES"; }
 # $1 = id
 entry_files_for() {
     for _f in "${ENTRIES:-/boot/loader/entries}/$1.conf" "${ENTRIES:-/boot/loader/entries}/$1"+*.conf; do
-        [ -f "$_f" ] && printf '%s\n' "$_f"
+        # The glob also finds a longer release: 7.1.3+deb14-arm64 for an id ending in 7.1.3
+        [ -f "$_f" ] && [ "$(entry_id_of "$_f")" = "$1" ] && printf '%s\n' "$_f"
     done
     return 0
 }

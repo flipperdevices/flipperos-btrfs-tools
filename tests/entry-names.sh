@@ -28,6 +28,15 @@ ck "tries of spent"   "$(entry_tries_of 900-x+0-3.conf)"                        
 ck "tries of blessed" "$(entry_tries_of 900-x.conf)"                                                ""
 ck "new counter"      "$(new_counter)"                                                              "+3-0"
 
+# A release with a plus of its own, as every Debian kernel has and a kernel built from an
+# untagged tree ends in: only the numbers after the last plus are the counter.
+for v in 7.1.3+deb14-arm64 7.3.0-rc2+; do
+    ck "id of $v"         "$(entry_id_of "900-flipperos-Basic-$v.conf")"        "900-flipperos-Basic-$v"
+    ck "id of $v armed"   "$(entry_id_of "900-flipperos-Basic-$v+3-0.conf")"    "900-flipperos-Basic-$v"
+    ck "counter of $v"    "$(entry_counter_of "900-flipperos-Basic-$v.conf")"   ""
+    ck "tries of $v"      "$(entry_tries_of "900-flipperos-Basic-$v+2-1.conf")" "2"
+done
+
 ck "band 900"  "$(sort_band 900)" "100"
 ck "band 901"  "$(sort_band 901)" "101"
 ck "band 802"  "$(sort_band 802)" "202"
@@ -69,6 +78,16 @@ ck "demoted the other"    "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-a+3-0.
 ck "left the named one"   "$(sort_key_field "$d/900-flipperos-Basic-7.2.0-b+3-0.conf" rank)" "1"
 
 ck "files for id" "$(ENTRIES=$d entry_files_for 900-flipperos-Basic-7.2.0-a | wc -l | tr -d ' ')" "1"
+
+# Counting an attempt and blessing rename the file, so a misread counter loses the release.
+mk "900-flipperos-Basic-7.1.3.conf"                  "debian-0100-Basic-1" "@Basic"
+mk "900-flipperos-Basic-7.1.3+deb14-arm64.conf"      "debian-0100-Basic-1" "@Basic"
+ck "plus: blessed is left alone" "$(basename "$(decrement_entry "$d/900-flipperos-Basic-7.1.3+deb14-arm64.conf")")" "900-flipperos-Basic-7.1.3+deb14-arm64.conf"
+ck "plus: rearm"                 "$(basename "$(rearm_entry "$d/900-flipperos-Basic-7.1.3+deb14-arm64.conf")")"     "900-flipperos-Basic-7.1.3+deb14-arm64+3-0.conf"
+ck "plus: attempt counted"       "$(basename "$(decrement_entry "$d/900-flipperos-Basic-7.1.3+deb14-arm64+3-0.conf")")" "900-flipperos-Basic-7.1.3+deb14-arm64+2-1.conf"
+ck "plus: files for its id"      "$(entry_files_for 900-flipperos-Basic-7.1.3+deb14-arm64 | wc -l | tr -d ' ')" "1"
+ck "plus: not the shorter id's"  "$(basename "$(entry_files_for 900-flipperos-Basic-7.1.3)")" "900-flipperos-Basic-7.1.3.conf"
+rm -f "$d"/900-flipperos-Basic-7.1.3*
 
 # A version as a sortable number, which is the third thing the order compares.
 ck "rank 7.2.0"     "$(version_rank 7.2.0-00249-g26619ffca0bd)" "000070000200000"
